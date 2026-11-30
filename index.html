@@ -1,1 +1,91 @@
 
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบสแกน QR Code EROWA</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f4f8;
+  padding: 20px;
+}
+.card {
+  max-width: 480px;
+  margin: 30px auto;
+  background: white;
+  padding: 22px;
+  border-radius: 14px;
+  text-align: center;
+}
+button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 12px;
+  background: #1769aa;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  font-size: 17px;
+}
+#reader { width: 100%; margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>ระบบสแกน QR Code EROWA</h2>
+  <button onclick="startScanner()">📷 เริ่มสแกน QR Code</button>
+  <div id="reader"></div>
+  <p id="message">กดปุ่มเพื่อเปิดกล้อง</p>
+</div>
+
+<script>
+const APP_URL = 'https://script.google.com/macros/s/AKfycbxpx6DPCBO1J94ermDe8G16engMVnvOldgWGyBmG6-zrAOIZSrZns3_eSc3Pmf1HQOz/exec';
+
+let scanner;
+let busy = false;
+
+async function startScanner() {
+  try {
+    document.getElementById('message').textContent = 'กำลังเปิดกล้อง...';
+
+    scanner = new Html5Qrcode('reader');
+    const cameras = await Html5Qrcode.getCameras();
+
+    if (!cameras.length) {
+      throw new Error('ไม่พบกล้อง');
+    }
+
+    await scanner.start(
+      cameras[0].id,
+      { fps: 10, qrbox: { width: 230, height: 230 } },
+      async function(text) {
+        if (busy) return;
+        busy = true;
+
+        document.getElementById('message').textContent =
+          'อ่านรหัสได้ ' + text + ' กำลังเปิดระบบ...';
+
+        await scanner.stop();
+
+        window.location.href =
+          APP_URL + '?code=' + encodeURIComponent(text.trim());
+      },
+      function() {}
+    );
+
+    document.getElementById('message').textContent =
+      'เปิดกล้องแล้ว กรุณาส่อง QR Code';
+
+  } catch (error) {
+    document.getElementById('message').textContent =
+      'เปิดกล้องไม่ได้: ' + error;
+    busy = false;
+  }
+}
+</script>
+</body>
+</html>
+
