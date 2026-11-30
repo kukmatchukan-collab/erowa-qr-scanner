@@ -5,13 +5,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ระบบสแกน QR Code EROWA</title>
+
 <script src="https://unpkg.com/html5-qrcode"></script>
+
 <style>
 body {
   font-family: Arial, sans-serif;
   background: #f1f4f8;
   padding: 20px;
+  margin: 0;
 }
+
 .card {
   max-width: 480px;
   margin: 30px auto;
@@ -19,7 +23,13 @@ body {
   padding: 22px;
   border-radius: 14px;
   text-align: center;
+  box-shadow: 0 2px 10px #0001;
 }
+
+h2 {
+  color: #174a75;
+}
+
 button {
   width: 100%;
   padding: 14px;
@@ -29,63 +39,119 @@ button {
   border: 0;
   border-radius: 8px;
   font-size: 17px;
+  cursor: pointer;
 }
-#reader { width: 100%; margin-top: 20px; }
+
+button:disabled {
+  background: #999;
+}
+
+#reader {
+  width: 100%;
+  margin-top: 20px;
+}
+
+#message {
+  margin-top: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 </style>
 </head>
+
 <body>
+
 <div class="card">
+
   <h2>ระบบสแกน QR Code EROWA</h2>
-  <button onclick="startScanner()">📷 เริ่มสแกน QR Code</button>
+
+  <button id="startButton" onclick="startScanner()">
+    📷 เริ่มสแกน QR Code
+  </button>
+
   <div id="reader"></div>
-  <p id="message">กดปุ่มเพื่อเปิดกล้อง</p>
+
+  <p id="message">
+    กดปุ่มเพื่อเปิดกล้องหลังและสแกน QR Code
+  </p>
+
 </div>
 
 <script>
+
 const APP_URL = 'https://script.google.com/macros/s/AKfycbxpx6DPCBO1J94ermDe8G16engMVnvOldgWGyBmG6-zrAOIZSrZns3_eSc3Pmf1HQOz/exec';
 
-let scanner;
+let scanner = null;
 let busy = false;
 
 async function startScanner() {
+
+  const button = document.getElementById('startButton');
+
+  if (busy) return;
+
+  button.disabled = true;
+
   try {
-    document.getElementById('message').textContent = 'กำลังเปิดกล้อง...';
 
-    scanner = new Html5Qrcode('reader');
-    const cameras = await Html5Qrcode.getCameras();
+    document.getElementById('message').textContent =
+      'กำลังเปิดกล้องหลัง...';
 
-    if (!cameras.length) {
-      throw new Error('ไม่พบกล้อง');
+    if (!window.Html5Qrcode) {
+      throw new Error('โหลดระบบสแกน QR ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต');
     }
 
+    scanner = new Html5Qrcode('reader');
+
     await scanner.start(
-      cameras[0].id,
-      { fps: 10, qrbox: { width: 230, height: 230 } },
+
+      { facingMode: "environment" },
+
+      {
+        fps: 10,
+        qrbox: { width: 230, height: 230 }
+      },
+
       async function(text) {
+
         if (busy) return;
+
         busy = true;
 
         document.getElementById('message').textContent =
-          'อ่านรหัสได้ ' + text + ' กำลังเปิดระบบ...';
+          'อ่านรหัสได้: ' + text + ' กำลังเปิดระบบ EROWA...';
 
-        await scanner.stop();
+        try {
+          await scanner.stop();
+        } catch (e) {}
 
         window.location.href =
           APP_URL + '?code=' + encodeURIComponent(text.trim());
+
       },
-      function() {}
+
+      function(errorMessage) {
+        // ไม่แสดงข้อความระหว่างค้นหา QR
+      }
+
     );
 
     document.getElementById('message').textContent =
-      'เปิดกล้องแล้ว กรุณาส่อง QR Code';
+      'เปิดกล้องหลังแล้ว กรุณาส่อง QR Code EROWA';
 
   } catch (error) {
+
     document.getElementById('message').textContent =
-      'เปิดกล้องไม่ได้: ' + error;
+      'เปิดกล้องไม่ได้: ' + (error.message || error);
+
+    button.disabled = false;
     busy = false;
+
   }
+
 }
+
 </script>
+
 </body>
 </html>
-
