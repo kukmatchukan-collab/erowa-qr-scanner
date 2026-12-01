@@ -1,323 +1,38 @@
 
-<!DOCTYPE html>
-<html lang="th">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <title>ระบบสแกน QR Code EROWA</title>
-
-  <script src="https://unpkg.com/html5-qrcode@2.3.8"></script>
-
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: Arial, Tahoma, sans-serif;
-      background: #f1f4f8;
-      padding: 20px;
-      margin: 0;
-      color: #1e293b;
-    }
-
-    .card {
-      max-width: 480px;
-      margin: 30px auto;
-      background: white;
-      padding: 25px 20px;
-      border-radius: 16px;
-      text-align: center;
-      box-shadow: 0 2px 12px #0001;
-    }
-
-    h2 {
-      color: #174a75;
-      margin-bottom: 20px;
-    }
-
-    button {
-      width: 100%;
-      padding: 16px;
-      margin-top: 12px;
-      background: #1769aa;
-      color: white;
-      border: 0;
-      border-radius: 10px;
-      font-size: 18px;
-      cursor: pointer;
-    }
-
-    button:disabled {
-      background: #999;
-    }
-
-    #reader {
-      width: 100%;
-      margin-top: 20px;
-    }
-
-    #message {
-      margin-top: 18px;
-      line-height: 1.7;
-      overflow-wrap: anywhere;
-      white-space: pre-wrap;
-    }
-
-    .success {
-      color: #16834a;
-    }
-
-    .error {
-      color: #d32f2f;
-    }
-
-    .hint {
-      color: #64748b;
-      font-size: 13px;
-      line-height: 1.6;
-      margin-top: 15px;
-    }
-  </style>
-</head>
-
-<body>
-
-<div class="card">
-
-  <h2>ระบบสแกน QR Code EROWA</h2>
-
-  <button id="startButton" onclick="startScanner()">
-    📷 เริ่มสแกน QR Code
-  </button>
-
-  <button id="stopButton" onclick="stopScanner()" style="display:none;background:#64748b">
-    ปิดกล้อง
-  </button>
-
-  <div id="reader"></div>
-
-  <p id="message">
-    กดปุ่มเพื่อเปิดกล้องหลังและสแกน QR Code
-  </p>
-
-  <div class="hint">
-    หาก Chrome ถามสิทธิ์การใช้กล้อง กรุณาเลือกอนุญาต
-  </div>
-
-</div>
-
-<script>
-  const APP_URL =
-    'https://script.google.com/macros/s/AKfycbx-m1UYR16CKRVybUYxG_nG6of-TDgPe24rr6jwXyZGJS5WEAG2SO1OlW6Gcy46nnN7/exec';
-
-  let scanner = null;
-  let started = false;
-  let busy = false;
-
-  const startButton = document.getElementById('startButton');
-  const stopButton = document.getElementById('stopButton');
-  const message = document.getElementById('message');
-
-  function showMessage(text, type) {
-    message.textContent = text;
-    message.className = type || '';
-  }
-
-  async function startScanner() {
-    if (started || busy) return;
-
-    busy = true;
-    startButton.disabled = true;
-
-    showMessage('กำลังตรวจสอบกล้อง...');
-
-    try {
-      if (!window.isSecureContext) {
-        throw new Error('เว็บไซต์นี้ต้องเปิดผ่าน HTTPS');
-      }
-
-      if (!window.Html5Qrcode) {
-        throw new Error('โหลดระบบอ่าน QR Code ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต');
-      }
-
-      if (!navigator.mediaDevices ||
-          !navigator.mediaDevices.getUserMedia) {
-        throw new Error('เบราว์เซอร์ไม่รองรับการเปิดกล้อง');
-      }
-
-      scanner = new Html5Qrcode('reader');
-
-      // ตรวจสอบรายการกล้อง
-      const cameras = await Html5Qrcode.getCameras();
-
-      if (!cameras || cameras.length === 0) {
-        throw new Error('ไม่พบกล้องในโทรศัพท์');
-      }
-
-      console.log('Camera list:', cameras);
-
-      // เลือกกล้องหลังจากชื่ออุปกรณ์
-      const backCamera = cameras.find(function(camera) {
-        const name = (camera.label || '').toLowerCase();
-
-        return (
-          name.includes('back') ||
-          name.includes('rear') ||
-          name.includes('environment') ||
-          name.includes('หลัง')
-        );
-      });
-
-      // ถ้าชื่อกล้องไม่บอกตำแหน่ง ให้ใช้กล้องตัวแรก
-      const selectedCamera = backCamera || cameras[0];
-
-      showMessage('กำลังเปิดกล้อง: ' + (selectedCamera.label || 'กล้องที่เลือก'));
-
-      await scanner.start(
-        selectedCamera.id,
-        {
-          fps: 10,
-          qrbox: function(width, height) {
-            const size = Math.min(width, height, 250);
-
-            return {
-              width: size,
-              height: size
-            };
-          },
-          aspectRatio: 1
-        },
-        onScanSuccess,
-        function() {
-          // ไม่แสดงข้อความขณะค้นหา QR
-        }
-      );
-
-      started = true;
-      busy = false;
-
-      startButton.textContent = 'กำลังสแกน QR Code...';
-      startButton.disabled = true;
-      stopButton.style.display = 'block';
-
-      showMessage(
-        'เปิดกล้องสำเร็จ กรุณาส่อง QR Code EROWA',
-        'success'
-      );
-
-    } catch (error) {
-      console.error('Camera error:', error);
-
-      await stopScanner();
-
-      busy = false;
-      started = false;
-
-      startButton.disabled = false;
-      startButton.textContent = '📷 เริ่มสแกน QR Code';
-
-      let detail = error.message || String(error);
-
-      if (
-        error.name === 'NotAllowedError' ||
-        error.name === 'PermissionDeniedError'
-      ) {
-        detail =
-          'Chrome ไม่อนุญาตให้เว็บไซต์นี้ใช้กล้อง กรุณาอนุญาตกล้องสำหรับ kukmatchukan-collab.github.io';
-      }
-
-      showMessage(
-        'เปิดกล้องไม่ได้\n' +
-        'รหัส: ' + (error.name || 'ไม่ทราบ') +
-        '\nรายละเอียด: ' + detail,
-        'error'
-      );
-    }
-  }
-
-  async function onScanSuccess(decodedText) {
+function onScanSuccess(decodedText) {
     if (busy) return;
 
     busy = true;
-
-    let code = String(decodedText || '').trim();
-
-    if (!code) {
-      busy = false;
-      showMessage('ไม่พบรหัส QR Code', 'error');
-      return;
-    }
-
-    // รองรับ QR ที่เป็น URL ซึ่งมี ?code=...
-    try {
-      const url = new URL(code);
-      code = url.searchParams.get('code') || code;
-    } catch (error) {
-      // ถ้าไม่ใช่ URL ใช้ข้อความ QR ตามเดิม
-    }
-
-    showMessage(
-      'อ่านรหัสสำเร็จ: ' + code +
-      '\nกำลังเข้าสู่ระบบยืม-คืน EROWA...',
-      'success'
-    );
-
-    startButton.disabled = true;
-    stopButton.disabled = true;
+    statusEl.textContent = 'อ่าน QR Code สำเร็จ กำลังเปิดข้อมูลอุปกรณ์...';
 
     try {
-      if (scanner && started) {
-        await scanner.stop();
-        started = false;
-      }
-    } catch (error) {
-      console.warn('Stop scanner:', error);
-    }
+        let code = decodedText.trim();
 
-    // ส่งรหัสกลับไปยัง Apps Script
-    const targetURL =
-      APP_URL + '?code=' + encodeURIComponent(code);
-
-    window.location.assign(targetURL);
-  }
-
-  async function stopScanner() {
-    if (scanner) {
-      try {
-        if (started) {
-          await scanner.stop();
+        // รองรับ QR ที่เป็น URL และ QR ที่เป็นรหัสอุปกรณ์โดยตรง
+        if (code.startsWith('http://') || code.startsWith('https://')) {
+            const qrURL = new URL(code);
+            code = qrURL.searchParams.get('code') || '';
         }
-      } catch (error) {
-        console.warn('Scanner stop:', error);
-      }
 
-      try {
-        await scanner.clear();
-      } catch (error) {
-        console.warn('Scanner clear:', error);
-      }
+        code = code.trim();
 
-      scanner = null;
+        if (!code) {
+            throw new Error('ไม่พบรหัสอุปกรณ์ใน QR Code');
+        }
+
+        // หยุดกล้องก่อนเปลี่ยนหน้า
+        html5QrCode.stop().then(() => {
+            const targetURL = APP_URL + '?code=' + encodeURIComponent(code);
+            window.location.href = targetURL;
+        }).catch((error) => {
+            console.error('หยุดกล้องไม่สำเร็จ:', error);
+            const targetURL = APP_URL + '?code=' + encodeURIComponent(code);
+            window.location.href = targetURL;
+        });
+
+    } catch (error) {
+        console.error('QR Scan Error:', error);
+        statusEl.textContent = error.message || 'ไม่สามารถอ่าน QR Code ได้';
+        busy = false;
     }
-
-    started = false;
-    busy = false;
-
-    startButton.disabled = false;
-    startButton.textContent = '📷 เริ่มสแกน QR Code';
-
-    stopButton.disabled = false;
-    stopButton.style.display = 'none';
-  }
-
-  window.addEventListener('pagehide', function() {
-    if (scanner && started) {
-      scanner.stop().catch(function() {});
-    }
-  });
-</script>
-
-</body>
-</html>
+}
