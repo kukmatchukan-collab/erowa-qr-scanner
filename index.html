@@ -1,77 +1,85 @@
+
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ระบบสแกน QR Code EROWA</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<script src="https://unpkg.com/html5-qrcode"></script>
+  <title>ระบบสแกน QR Code EROWA</title>
 
-<style>
-* {
-  box-sizing: border-box;
-}
+  <script src="https://unpkg.com/html5-qrcode@2.3.8"></script>
 
-body {
-  font-family: Arial, sans-serif;
-  background: #f1f4f8;
-  padding: 20px;
-  margin: 0;
-}
+  <style>
+    * {
+      box-sizing: border-box;
+    }
 
-.card {
-  max-width: 480px;
-  margin: 30px auto;
-  background: white;
-  padding: 25px 20px;
-  border-radius: 16px;
-  text-align: center;
-  box-shadow: 0 2px 12px #0001;
-}
+    body {
+      font-family: Arial, Tahoma, sans-serif;
+      background: #f1f4f8;
+      padding: 20px;
+      margin: 0;
+      color: #1e293b;
+    }
 
-h2 {
-  color: #174a75;
-  font-weight: normal;
-  margin-bottom: 30px;
-}
+    .card {
+      max-width: 480px;
+      margin: 30px auto;
+      background: white;
+      padding: 25px 20px;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 2px 12px #0001;
+    }
 
-button {
-  width: 100%;
-  padding: 16px;
-  margin-top: 12px;
-  background: #1769aa;
-  color: white;
-  border: 0;
-  border-radius: 10px;
-  font-size: 18px;
-  cursor: pointer;
-}
+    h2 {
+      color: #174a75;
+      margin-bottom: 20px;
+    }
 
-button:disabled {
-  background: #999;
-}
+    button {
+      width: 100%;
+      padding: 16px;
+      margin-top: 12px;
+      background: #1769aa;
+      color: white;
+      border: 0;
+      border-radius: 10px;
+      font-size: 18px;
+      cursor: pointer;
+    }
 
-#reader {
-  width: 100%;
-  margin-top: 20px;
-}
+    button:disabled {
+      background: #999;
+    }
 
-#message {
-  margin-top: 18px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-  color: #333;
-}
+    #reader {
+      width: 100%;
+      margin-top: 20px;
+    }
 
-.success {
-  color: #16834a !important;
-}
+    #message {
+      margin-top: 18px;
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
 
-.error {
-  color: #d32f2f !important;
-}
+    .success {
+      color: #16834a;
+    }
 
-</style>
+    .error {
+      color: #d32f2f;
+    }
+
+    .hint {
+      color: #64748b;
+      font-size: 13px;
+      line-height: 1.6;
+      margin-top: 15px;
+    }
+  </style>
 </head>
 
 <body>
@@ -84,211 +92,231 @@ button:disabled {
     📷 เริ่มสแกน QR Code
   </button>
 
+  <button id="stopButton" onclick="stopScanner()" style="display:none;background:#64748b">
+    ปิดกล้อง
+  </button>
+
   <div id="reader"></div>
 
   <p id="message">
     กดปุ่มเพื่อเปิดกล้องหลังและสแกน QR Code
   </p>
 
+  <div class="hint">
+    หาก Chrome ถามสิทธิ์การใช้กล้อง กรุณาเลือกอนุญาต
+  </div>
+
 </div>
 
 <script>
+  const APP_URL =
+    'https://script.google.com/macros/s/AKfycbx-m1UYR16CKRVybUYxG_nG6of-TDgPe24rr6jwXyZGJS5WEAG2SO1OlW6Gcy46nnN7/exec';
 
-// ==================================
-// URL ระบบยืม-คืน EROWA
-// ==================================
+  let scanner = null;
+  let started = false;
+  let busy = false;
 
-const APP_URL =
-'https://script.google.com/macros/s/AKfycbx-m1UYR16CKRVybUYxG_nG6of-TDgPe24rr6jwXyZGJS5WEAG2SO1OlW6Gcy46nnN7/exec';
+  const startButton = document.getElementById('startButton');
+  const stopButton = document.getElementById('stopButton');
+  const message = document.getElementById('message');
 
+  function showMessage(text, type) {
+    message.textContent = text;
+    message.className = type || '';
+  }
 
-// ==================================
-// ตัวแปรระบบ
-// ==================================
+  async function startScanner() {
+    if (started || busy) return;
 
-let scanner = null;
-let busy = false;
-let started = false;
+    busy = true;
+    startButton.disabled = true;
 
-const button = document.getElementById('startButton');
-const message = document.getElementById('message');
+    showMessage('กำลังตรวจสอบกล้อง...');
 
-
-// ==================================
-// แสดงข้อความ
-// ==================================
-
-function showMessage(text, type = '') {
-
-  message.textContent = text;
-
-  message.className = type;
-
-}
-
-
-// ==================================
-// เริ่มสแกน QR Code
-// ==================================
-
-async function startScanner() {
-
-  if (busy || started) return;
-
-  button.disabled = true;
-
-  showMessage('กำลังเปิดกล้องหลัง...');
-
-  try {
-
-    if (!window.Html5Qrcode) {
-
-      throw new Error(
-        'โหลดระบบสแกน QR ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต'
-      );
-
-    }
-
-    if (!navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia) {
-
-      throw new Error(
-        'เบราว์เซอร์ไม่รองรับการเปิดกล้อง กรุณาใช้ Google Chrome'
-      );
-
-    }
-
-    scanner = new Html5Qrcode('reader');
-
-    await scanner.start(
-
-      { facingMode: 'environment' },
-
-      {
-        fps: 10,
-        qrbox: function(width, height) {
-
-          const size = Math.min(
-            width,
-            height,
-            250
-          );
-
-          return {
-            width: size,
-            height: size
-          };
-
-        },
-
-        aspectRatio: 1.0
-
-      },
-
-      onScanSuccess,
-
-      function() {
-        // ไม่แสดงข้อความระหว่างค้นหา QR
+    try {
+      if (!window.isSecureContext) {
+        throw new Error('เว็บไซต์นี้ต้องเปิดผ่าน HTTPS');
       }
 
-    );
+      if (!window.Html5Qrcode) {
+        throw new Error('โหลดระบบอ่าน QR Code ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต');
+      }
 
-    started = true;
+      if (!navigator.mediaDevices ||
+          !navigator.mediaDevices.getUserMedia) {
+        throw new Error('เบราว์เซอร์ไม่รองรับการเปิดกล้อง');
+      }
 
-    showMessage(
-      'เปิดกล้องสำเร็จ กรุณาส่อง QR Code EROWA'
-    );
+      scanner = new Html5Qrcode('reader');
 
-    button.textContent = 'กำลังสแกน QR Code...';
+      // ตรวจสอบรายการกล้อง
+      const cameras = await Html5Qrcode.getCameras();
 
-  } catch (error) {
+      if (!cameras || cameras.length === 0) {
+        throw new Error('ไม่พบกล้องในโทรศัพท์');
+      }
 
-    started = false;
+      console.log('Camera list:', cameras);
 
-    button.disabled = false;
+      // เลือกกล้องหลังจากชื่ออุปกรณ์
+      const backCamera = cameras.find(function(camera) {
+        const name = (camera.label || '').toLowerCase();
 
-    showMessage(
-      'เปิดกล้องไม่ได้: ' +
-      (error.message || error) +
-      ' กรุณาอนุญาตให้เว็บไซต์ใช้กล้อง',
-      'error'
-    );
+        return (
+          name.includes('back') ||
+          name.includes('rear') ||
+          name.includes('environment') ||
+          name.includes('หลัง')
+        );
+      });
 
-  }
+      // ถ้าชื่อกล้องไม่บอกตำแหน่ง ให้ใช้กล้องตัวแรก
+      const selectedCamera = backCamera || cameras[0];
 
-}
+      showMessage('กำลังเปิดกล้อง: ' + (selectedCamera.label || 'กล้องที่เลือก'));
 
+      await scanner.start(
+        selectedCamera.id,
+        {
+          fps: 10,
+          qrbox: function(width, height) {
+            const size = Math.min(width, height, 250);
 
-// ==================================
-// เมื่ออ่าน QR Code สำเร็จ
-// ==================================
+            return {
+              width: size,
+              height: size
+            };
+          },
+          aspectRatio: 1
+        },
+        onScanSuccess,
+        function() {
+          // ไม่แสดงข้อความขณะค้นหา QR
+        }
+      );
 
-async function onScanSuccess(decodedText) {
+      started = true;
+      busy = false;
 
-  if (busy) return;
+      startButton.textContent = 'กำลังสแกน QR Code...';
+      startButton.disabled = true;
+      stopButton.style.display = 'block';
 
-  busy = true;
+      showMessage(
+        'เปิดกล้องสำเร็จ กรุณาส่อง QR Code EROWA',
+        'success'
+      );
 
-  const code = String(decodedText).trim();
+    } catch (error) {
+      console.error('Camera error:', error);
 
-  if (!code) {
+      await stopScanner();
 
-    busy = false;
-
-    showMessage('ไม่พบรหัส QR Code', 'error');
-
-    return;
-
-  }
-
-  showMessage(
-    'อ่านรหัสสำเร็จ: ' + code +
-    ' กำลังเข้าสู่ระบบยืม-คืน EROWA...',
-    'success'
-  );
-
-  button.disabled = true;
-
-  try {
-
-    if (scanner && started) {
-
-      await scanner.stop();
-
+      busy = false;
       started = false;
 
+      startButton.disabled = false;
+      startButton.textContent = '📷 เริ่มสแกน QR Code';
+
+      let detail = error.message || String(error);
+
+      if (
+        error.name === 'NotAllowedError' ||
+        error.name === 'PermissionDeniedError'
+      ) {
+        detail =
+          'Chrome ไม่อนุญาตให้เว็บไซต์นี้ใช้กล้อง กรุณาอนุญาตกล้องสำหรับ kukmatchukan-collab.github.io';
+      }
+
+      showMessage(
+        'เปิดกล้องไม่ได้\n' +
+        'รหัส: ' + (error.name || 'ไม่ทราบ') +
+        '\nรายละเอียด: ' + detail,
+        'error'
+      );
+    }
+  }
+
+  async function onScanSuccess(decodedText) {
+    if (busy) return;
+
+    busy = true;
+
+    let code = String(decodedText || '').trim();
+
+    if (!code) {
+      busy = false;
+      showMessage('ไม่พบรหัส QR Code', 'error');
+      return;
     }
 
-  } catch (error) {
+    // รองรับ QR ที่เป็น URL ซึ่งมี ?code=...
+    try {
+      const url = new URL(code);
+      code = url.searchParams.get('code') || code;
+    } catch (error) {
+      // ถ้าไม่ใช่ URL ใช้ข้อความ QR ตามเดิม
+    }
 
-    console.log('Scanner stop:', error);
+    showMessage(
+      'อ่านรหัสสำเร็จ: ' + code +
+      '\nกำลังเข้าสู่ระบบยืม-คืน EROWA...',
+      'success'
+    );
 
+    startButton.disabled = true;
+    stopButton.disabled = true;
+
+    try {
+      if (scanner && started) {
+        await scanner.stop();
+        started = false;
+      }
+    } catch (error) {
+      console.warn('Stop scanner:', error);
+    }
+
+    // ส่งรหัสกลับไปยัง Apps Script
+    const targetURL =
+      APP_URL + '?code=' + encodeURIComponent(code);
+
+    window.location.assign(targetURL);
   }
 
-  // ส่งรหัส QR ไปยัง Google Apps Script
+  async function stopScanner() {
+    if (scanner) {
+      try {
+        if (started) {
+          await scanner.stop();
+        }
+      } catch (error) {
+        console.warn('Scanner stop:', error);
+      }
 
-  const targetURL =
-    APP_URL + '?code=' + encodeURIComponent(code);
+      try {
+        await scanner.clear();
+      } catch (error) {
+        console.warn('Scanner clear:', error);
+      }
 
-  window.location.assign(targetURL);
+      scanner = null;
+    }
 
-}
+    started = false;
+    busy = false;
 
+    startButton.disabled = false;
+    startButton.textContent = '📷 เริ่มสแกน QR Code';
 
-// ==================================
-// ป้องกันการเปิดกล้องซ้ำ
-// ==================================
-
-window.addEventListener('pagehide', function() {
-
-  if (scanner && started) {
-
-    scanner.stop().catch(function() {});
-
+    stopButton.disabled = false;
+    stopButton.style.display = 'none';
   }
 
-});
-
+  window.addEventListener('pagehide', function() {
+    if (scanner && started) {
+      scanner.stop().catch(function() {});
+    }
+  });
 </script>
 
 </body>
