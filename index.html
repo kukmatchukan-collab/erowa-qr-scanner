@@ -1,5 +1,227 @@
 
-function onScanSuccess(decodedText) {
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>EROWA QR Scanner</title>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, Tahoma, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: auto;
+    }
+
+    .header {
+      background: #17365d;
+      color: white;
+      text-align: center;
+      padding: 24px 15px;
+      border-radius: 14px;
+      margin-bottom: 18px;
+    }
+
+    .header h2 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+
+    .header p {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 13px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.06);
+    }
+
+    #reader {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 10px;
+    }
+
+    #status {
+      margin-top: 15px;
+      padding: 13px;
+      border-radius: 8px;
+      background: #e2e8f0;
+      color: #334155;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 9px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .green {
+      background: #16a34a;
+      color: white;
+    }
+
+    .red {
+      background: #dc2626;
+      color: white;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 18px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <h2>EROWA QR Scanner</h2>
+    <p>ระบบสแกน QR Code อุปกรณ์ EROWA</p>
+  </div>
+
+  <div class="card">
+
+    <div id="reader"></div>
+
+    <div id="status">
+      กดปุ่มเริ่มสแกนเพื่อเปิดกล้อง
+    </div>
+
+    <button
+      class="green"
+      id="startButton"
+      onclick="startScanner()">
+      เปิดกล้องสแกน QR Code
+    </button>
+
+    <button
+      class="red"
+      id="stopButton"
+      onclick="stopScanner()"
+      disabled>
+      ปิดกล้อง
+    </button>
+
+  </div>
+
+  <div class="footer">
+    EROWA Equipment Management System
+  </div>
+
+</div>
+
+<script>
+  // URL ของ Google Apps Script
+  const APP_URL =
+    'https://script.google.com/macros/s/AKfycbx-m1UYR16CKRVybUYxG_nG6of-TDgPe24rr6jwXyZGJS5WEAG2SO1OlW6Gcy46nnN7/exec';
+
+  let html5QrCode = null;
+  let busy = false;
+  let scannerRunning = false;
+
+  const statusEl = document.getElementById('status');
+  const startButton = document.getElementById('startButton');
+  const stopButton = document.getElementById('stopButton');
+
+  // เริ่มเปิดกล้อง
+  async function startScanner() {
+    if (scannerRunning || busy) return;
+
+    try {
+      busy = false;
+
+      statusEl.textContent = 'กำลังเปิดกล้อง...';
+
+      startButton.disabled = true;
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode('reader');
+      }
+
+      const cameras = await Html5Qrcode.getCameras();
+
+      if (!cameras || cameras.length === 0) {
+        throw new Error('ไม่พบกล้องในอุปกรณ์');
+      }
+
+      const backCamera = cameras.find(camera =>
+        /back|rear|environment/i.test(camera.label)
+      );
+
+      const cameraId = backCamera
+        ? backCamera.id
+        : cameras[cameras.length - 1].id;
+
+      await html5QrCode.start(
+        cameraId,
+        {
+          fps: 10,
+          qrbox: {
+            width: 250,
+            height: 250
+          },
+          aspectRatio: 1
+        },
+        onScanSuccess,
+        function(errorMessage) {
+          // ไม่แสดงข้อความผิดพลาดระหว่างค้นหา QR
+        }
+      );
+
+      scannerRunning = true;
+
+      statusEl.textContent = 'กำลังสแกน กรุณานำ QR Code มาไว้ในกรอบ';
+
+      stopButton.disabled = false;
+
+    } catch (error) {
+      console.error('Camera Error:', error);
+
+      statusEl.textContent =
+        'ไม่สามารถเปิดกล้องได้: ' +
+        (error.message || error);
+
+      startButton.disabled = false;
+      stopButton.disabled = true;
+    }
+  }
+
+  // ฟังก์ชันอ่าน QR Code และส่งรหัสไปยัง Apps Script
+  function onScanSuccess(decodedText) {
     if (busy) return;
 
     busy = true;
@@ -35,4 +257,31 @@ function onScanSuccess(decodedText) {
         statusEl.textContent = error.message || 'ไม่สามารถอ่าน QR Code ได้';
         busy = false;
     }
-}
+  }
+
+  // ปิดกล้อง
+  async function stopScanner() {
+    if (!html5QrCode || !scannerRunning) return;
+
+    try {
+      await html5QrCode.stop();
+
+      scannerRunning = false;
+      busy = false;
+
+      statusEl.textContent = 'ปิดกล้องเรียบร้อยแล้ว';
+
+      startButton.disabled = false;
+      stopButton.disabled = true;
+
+    } catch (error) {
+      console.error('Stop Camera Error:', error);
+
+      statusEl.textContent = 'ไม่สามารถปิดกล้องได้';
+    }
+  }
+</script>
+
+</body>
+</html>
+
