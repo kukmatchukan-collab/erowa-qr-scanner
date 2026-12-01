@@ -130,9 +130,9 @@
   </div>
 
   <script>
-    // URL ของ Google Apps Script Web App
+    // URL Google Apps Script Deployment ใหม่
     const APP_URL =
-      "https://script.google.com/macros/s/AKfycbx-m1UYR16CKRVybUYxG_nG6of-TDgPe24rr6jwXyZGJS5WEAG2SO1OlW6Gcy46nnN7/exec";
+      "https://script.google.com/macros/s/AKfycby0eQ0f4N51Eh5Mcsg5rIFiLkQy-PFuVCj6pgLhtw36MzBnldQiPV6vlSpZUthxzwud/exec";
 
     let html5QrCode = null;
     let isScanning = false;
@@ -152,7 +152,6 @@
         return "";
       }
 
-      // กรณี QR เป็น URL ที่มี ?code=
       try {
         if (/^https?:\/\//i.test(text)) {
           const url = new URL(text);
@@ -163,10 +162,9 @@
           }
         }
       } catch (error) {
-        // หากไม่ใช่ URL ที่ถูกต้อง ให้ตรวจสอบเป็นรหัสโดยตรง
+        // ตรวจสอบเป็นรหัสโดยตรง
       }
 
-      // กรณี QR เป็นรหัสตัวเลขหรือข้อความ เช่น 11401
       return text;
     }
 
@@ -174,7 +172,10 @@
       if (isScanning) return;
 
       if (typeof Html5Qrcode === "undefined") {
-        showMessage("โหลดระบบกล้องไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ", "error");
+        showMessage(
+          "โหลดระบบกล้องไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ",
+          "error"
+        );
         return;
       }
 
@@ -189,7 +190,6 @@
           throw new Error("ไม่พบกล้องในอุปกรณ์");
         }
 
-        // เลือกกล้องหลัง หากไม่พบให้ใช้กล้องตัวแรก
         let cameraId = cameras[0].id;
 
         const backCamera = cameras.find(camera =>
@@ -217,9 +217,7 @@
             aspectRatio: 1.0
           },
           onScanSuccess,
-          function() {
-            // ไม่แสดงข้อความระหว่างที่ยังค้นหา QR
-          }
+          function() {}
         );
 
         isScanning = true;
@@ -249,7 +247,10 @@
       const code = extractCode(decodedText);
 
       if (!code) {
-        showMessage("ไม่พบรหัสอุปกรณ์ กรุณาลองสแกนใหม่", "error");
+        showMessage(
+          "ไม่พบรหัสอุปกรณ์ กรุณาลองสแกนใหม่",
+          "error"
+        );
         return;
       }
 
@@ -272,7 +273,7 @@
         console.log("หยุดกล้อง:", error);
       }
 
-      // ส่งรหัสอุปกรณ์ไปยัง Google Apps Script
+      // ส่งรหัสอุปกรณ์ไปยัง Deployment ใหม่
       const targetUrl =
         APP_URL + "?code=" + encodeURIComponent(code);
 
